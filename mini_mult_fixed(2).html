@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MINI-MULT — опитувальник</title>
+  <style>
+    body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial;max-width:1000px;margin:18px auto;padding:18px;color:#111}
+    h1,h2{margin:8px 0}
+    label{display:block;margin:6px 0}
+    .controls{margin:12px 0;display:flex;gap:8px;flex-wrap:wrap}
+    .question{padding:8px;border-bottom:1px solid #eee;display:flex;align-items:center;justify-content:space-between}
+    .qa{display:flex;gap:10px;align-items:center}
+    .small{font-size:0.9em;color:#555}
+    #questions{max-height:60vh;overflow:auto;padding:8px;border:1px solid #eee;border-radius:6px;background:#fff}
+    #canvasWrap{width:100%;text-align:center;margin-top:20px}
+    canvas{max-width:100%;height:auto}
+    .result{background:#f7f7ff;padding:12px;border-radius:8px;margin-top:12px}
+    @media print{.no-print{display:none}}
+    button{padding:8px 12px;border-radius:6px;border:1px solid #bbb;background:#fff;cursor:pointer}
+  </style>
+</head>
+<body>
+  <h1>MINI-MULT — опитувальник (робоча версія)</h1>
+  <p class="small">Інструкція: введіть дані респондента, прочитайте твердження та швидко оберіть «Так» або «Ні» для кожного. Після завершення натисніть <strong>Оцінити</strong>.</p>
+
+  <section>
+    <h2>Дані респондента</h2>
+    <label>Прізвище, І.Б.: <input id="name" style="width:60%"></label>
+    <label>Дата народження: <input id="dob" type="date"></label>
+    <label>Стать: <select id="gender"><option value="male">Чоловік</option><option value="female">Жінка</option></select></label>
+    <label>Освіта: <input id="edu" style="width:40%"></label>
+
+    <div class="controls no-print">
+      <button id="fillRandom">Заповнити випадково</button>
+      <button id="clear">Очистити</button>
+      <button id="score">Оцінити</button>
+      <button id="print">Друк бланка</button>
+    </div>
+
+    <div id="result" class="result" aria-live="polite"></div>
+  </section>
+
+  <hr>
+
+  <section style="text-align:center">
+    <h2>Бланк відповідей</h2>
+    <p class="small">Поруч з номером при відповіді «вірно» — виберіть <strong>Так</strong>, при відповіді «невірно» — <strong>Ні</strong>.</p>
+    <div id="questions" style="display:inline-block;text-align:left;width:720px"></div>
+  </section>
+
+  <section id="canvasWrap">
+    <h3>Графік T-профілю</h3>
+    <canvas id="tChart" width="800" height="320"></canvas>
+    <p class="small">Профіль буде побудовано після натискання "Оцінити".</p>
+  </section>
+
+  <script>
+  // Питання (надані користувачем)
+  const questionsText = [
+"У Вас хороший апетит?",
+"Вранці Ви зазвичай відчуваєте, що виспалися і відпочили.",
+"У вашому повсякденному житті маса цікавого.",
+"Ви працюєте з великою напругою.",
+"Часом Вас приходять в голову такі нехороші думки, що про них краще не розповідати.",
+"У Вас дуже рідко буває запор.",
+"Іноді Вам дуже хотілося назавжди піти з дому.",
+"Часом у Вас бувають напади нестримного сміху або плачу.",
+"Часом Вас турбує нудота і позиви на блювоту.",
+"У вас таке враження, що Вас ніхто не розуміє.",
+"Іноді Вам хочеться вилаятися.",
+"Щотижня Вам сняться кошмари.",
+"Вам важче зосередитися, ніж більшості людей.",
+"З Вами відбувалися (або відбуваються) дивні речі.",
+"Ви досягли б в житті набагато більшого, якби люди не були налаштовані проти Вас.",
+"У дитинстві Ви один час скоювали крадіжки.",
+"Бувало, що по кілька днів, тижнів або цілих місяців Ви нічим не могли зайнятися, тому що важко було змусити себе включитися в роботу.",
+"У Вас переривчастий і неспокійний сон.",
+"Коли Ви знаходитесь серед людей, Вам чуються дивні речі.",
+"Більшість знаючих Вас людей не вважають Вас неприємною людиною.",
+"Вам часто доводилося підкорятися кому-небудь, хто знав менше Вашого.",
+"Більшість людей задоволені своїм життям більш, ніж Ви.",
+"Дуже багато перебільшують свої нещастя, щоб домогтися співчуття і допомоги.",
+"Іноді ви гнівайтесь.",
+"Вам безумовно не вистачає впевненості в собі.",
+"У вас часто бувають посмикування в м'язах.",
+"У Вас часто буває почуття, ніби Ви зробили щось неправильне або негарне.",
+"Зазвичай Ви задоволені своєю долею.",
+"Деякі так люблять командувати, що Вам хочеться все зробити наперекір, хоча Ви знаєте, що вони праві.",
+"Ви вважаєте, що проти Вас щось замишляють.",
+"Більшість людей здатне домагатися вигоди не зовсім чесним шляхом.",
+"Вас часто турбує шлунок.",
+"Часто ви не можете зрозуміти, чому напередодні Ви були в поганому настрої і роздратовані.",
+"Часом Ваші думки текли так швидко, що Ви не встигали їх висловлювати.",
+"Ви вважаєте, що Ваше сімейне життя не гірше, ніж у більшості Ваших знайомих.",
+"Часом Ви впевнені у власній непотрібності.",
+"В останні роки Ваше самопочуття було в основному хорошим.",
+"У Вас бували періоди, під час яких Ви щось робили і потім не могли пригадати, що саме.",
+"Ви вважаєте, що Вас часто незаслужено карали.",
+"Ви ніколи не відчували себе краще, ніж тепер.",
+"Вам байдуже, що думають про Вас інші.",
+"З пам'яттю у Вас все благополучно.",
+"Вам важко підтримувати розмову з людиною, з якою Ви тільки що познайомилися.",
+"Велику частину часу Ви відчуваєте загальну слабкість.",
+"У Вас рідко болить голова.",
+"Іноді Вам бувало важко зберегти рівновагу при ходьбі.",
+"Не всі Ваші знайомі Вам подобаються.",
+"Є люди, які намагаються вкрасти Ваші ідеї та думки.",
+"Ви вважаєте, що робили вчинки, які не можна пробачити.",
+"Ви вважаєте, що Ви занадто сором'язливі.",
+"Ви майже завжди про що-небудь тривожитеся.",
+"Ваші батьки часто не схвалювали Ваших знайомств.",
+"Іноді Ви трохи брешете.",
+"Часом Ви відчуваєте, що Вам незвичайно легко приймати рішення.",
+"У Вас буває сильне серцебиття і Ви часто задихаєтеся.",
+"Ви запальні, але відхідливі.",
+"У Вас бувають періоди такого занепокоєння, що важко всидіти на місці.",
+"Ваші батьки та інші члени сім'ї часто чіпляються до Вас.",
+"Ваша доля нікого особливо не цікавить.",
+"Ви не засуджуєте людини, якій не проти скористатися в своїх інтересах помилками іншого.",
+"Іноді Ви сповнені енергії.",
+"За останній час у Вас погіршився зір.",
+"Часто у Вас дзвенить або шумить у вухах.",
+"У Вашому житті були випадки (можливо, тільки один), коли Ви відчували, що на Вас діє гіпноз.",
+"У Вас бувають періоди, коли Ви незвично веселі без особливої причини.",
+"Навіть перебуваючи в суспільстві, Ви зазвичай відчуваєте себе самотньо.",
+"Ви вважаєте, що майже кожен може збрехати, щоб уникнути неприємностей.",
+"Ви відчуваєте гостріше, ніж більшість інших людей.",
+"Часом Ваша голова працює як би повільніше, ніж зазвичай.",
+"Ви часто розчаровуєтеся в людях.",
+"Ви зловживаєте спиртними напоями."
+  ];
+
+  // Відобразити питання
+  const qdiv = document.getElementById('questions');
+  questionsText.forEach((t,i)=>{
+    const num = i+1;
+    const row = document.createElement('div'); row.className='question';
+    const left = document.createElement('div'); left.innerHTML = `<strong>${num}.</strong> ${t}`;
+    const right = document.createElement('div'); right.className='qa';
+    const yesId = `q${num}_y`; const noId = `q${num}_n`;
+    right.innerHTML = `<label><input type=radio name=q${num} id=${yesId} value="yes"> Так</label><label><input type=radio name=q${num} id=${noId} value="no"> Ні</label>`;
+    row.appendChild(left); row.appendChild(right); qdiv.appendChild(row);
+  });
+
+  // Ключі
+  const keys = [
+    {scale:'L',answer:'no',items:[5,11,24,47,53]},
+    {scale:'F',answer:'no',items:[22,24,61]},
+    {scale:'B',answer:'yes',items:[9,12,15,19,30,38,48,49,58,59,64,71]},
+    {scale:'K',answer:'no',items:[11,23,31,33,34,36,40,41,43,51,56,61,65,67,69,70]},
+
+    {scale:'Hs',answer:'no',items:[1,2,6,37,45]},
+    {scale:'Hs',answer:'yes',items:[9,18,26,32,44,46,55,62,63]},
+
+    {scale:'D',answer:'no',items:[1,3,6,11,28,37,40,42,60,65,71]},
+    {scale:'D',answer:'yes',items:[9,13,17,18,22,25,36,44]},
+
+    {scale:'Hy',answer:'no',items:[1,2,3,11,23,28,29,31,33,35,37,40,41,43,45,50,56]},
+    {scale:'Hy',answer:'yes',items:[9,13,18,26,44,46,55,57,62]},
+
+    {scale:'Pd',answer:'no',items:[3,28,34,35,41,43,50,65]},
+    {scale:'Pd',answer:'yes',items:[7,10,13,14,15,16,22,27,52,58,71]},
+
+    {scale:'Pa',answer:'no',items:[28,29,31,67]},
+    {scale:'Pa',answer:'yes',items:[5,8,10,15,30,39,63,64,66,68]},
+
+    {scale:'Pt',answer:'no',items:[2,3,42]},
+    {scale:'Pt',answer:'yes',items:[5,8,13,17,22,25,27,36,44,51,57,66,68]},
+
+    {scale:'Se',answer:'no',items:[3,42]},
+    {scale:'Se',answer:'yes',items:[5,7,8,10,13,14,15,16,17,26,30,38,39,46,57,63,64,66]},
+
+    {scale:'Ma',answer:'no',items:[43]},
+    {scale:'Ma',answer:'yes',items:[4,7,8,21,29,34,38,39,54,57,60]}
+  ];
+
+  // Таблиця коефіцієнтів корекції K
+  const kTable = {0:{k05:0,k04:0,k02:0},1:{k05:1,k04:1,k02:0},2:{k05:1,k04:1,k02:0},3:{k05:2,k04:2,k02:1},4:{k05:2,k04:2,k02:1},5:{k05:3,k04:2,k02:1},6:{k05:3,k04:2,k02:1},7:{k05:4,k04:3,k02:1},8:{k05:4,k04:3,k02:2},9:{k05:5,k04:4,k02:2},10:{k05:5,k04:4,k02:2},11:{k05:6,k04:4,k02:2},12:{k05:6,k04:5,k02:2},13:{k05:7,k04:5,k02:3},14:{k05:7,k04:6,k02:3},15:{k05:8,k04:6,k02:3},16:{k05:8,k04:6,k02:3}};
+
+  // Норми для T
+  const stats = {
+    male: {M:{L:1.48,F:3.1,K:7.68,Hs:7.24,D:7.02,Hy:9.73,Pd:10.39,Pa:4.03,Pt:13.57,Se:13.68,Ma:6.23},SD:{L:1.23,F:2.3,K:3.42,Hs:3,D:2.68,Hy:2.91,Pd:2.13,Pa:1.74,Pt:2.51,Se:2.83,Ma:1.55}},
+    female: {M:{L:1.51,F:2.64,K:7.72,Hs:8.47,D:7.96,Hy:11.53,Pd:9.76,Pa:4.77,Pt:14.48,Se:13.52,Ma:6.35},SD:{L:1.19,F:1.71,K:2.64,Hs:2.92,D:3,Hy:3.38,Pd:1.9,Pa:2,Pt:2.27,Se:2.8,Ma:1.91}}
+  };
+
+  function readAnswers(){
+    const answers = {};
+    for(let i=1;i<=71;i++){
+      const y = document.getElementById(`q${i}_y`); const n = document.getElementById(`q${i}_n`);
+      if(y && y.checked) answers[i]='yes'; else if(n && n.checked) answers[i]='no'; else answers[i]=null;
+    }
+    return answers;
+  }
+
+  function calc(){
+    const ans = readAnswers();
+    const missing = Object.values(ans).filter(v=>v===null).length;
+    const scales = {L:0,F:0,B:0,K:0,Hs:0,D:0,Hy:0,Pd:0,Pa:0,Pt:0,Se:0,Ma:0};
+    keys.forEach(k=>{k.items.forEach(i=>{if(ans[i]===k.answer) scales[k.scale]++;});});
+    const Kraw = scales['K']; const kcoef = kTable[Kraw] || kTable[0];
+    const corrected = {...scales};
+    corrected['Hs'] = corrected['Hs'] + kcoef.k05;
+    corrected['Pd'] = corrected['Pd'] + kcoef.k04;
+    corrected['Pt'] = corrected['Pt'] + Kraw;
+    corrected['Se'] = corrected['Se'] + Kraw;
+    corrected['Ma'] = corrected['Ma'] + kcoef.k02;
+    const gender = document.getElementById('gender').value; const st = stats[gender];
+    function toT(scaleName,x){const M=st.M[scaleName];const sd=st.SD[scaleName];if(typeof M==='undefined'||typeof sd==='undefined'||sd===0) return null;return +(50 + 10*(x - M)/sd).toFixed(0);}    
+    const Ts = {};
+    ['Hs','D','Hy','Pd','Pa','Pt','Se','Ma','L','F','K'].forEach(s=>{Ts[s]=toT(s, corrected[s]!==undefined?corrected[s]:scales[s]);});
+    return {missing,raw:scales,corrected,Kraw,kcoef,Ts};
+  }
+
+  document.getElementById('score').addEventListener('click',()=>{
+    const out = calc(); const rdiv = document.getElementById('result');
+    let html = '';
+    if(out.missing>0) html += `<div class="small">Не відповіли на ${out.missing} питань. Результати можуть бути неповними.</div>`;
+    html += `<h3>Сирі бали</h3><pre>${JSON.stringify(out.raw,null,2)}</pre>`;
+    html += `<h3>Скориговані бали</h3><pre>${JSON.stringify(out.corrected,null,2)}</pre>`;
+    html += `<h3>K=${out.Kraw} (0.5K=${out.kcoef.k05},0.4K=${out.kcoef.k04},0.2K=${out.kcoef.k02})</h3>`;
+    html += `<h3>T-оцінки</h3><pre>${JSON.stringify(out.Ts,null,2)}</pre>`;
+    rdiv.innerHTML = html;
+    drawChart(out.Ts);
+  });
+
+  function drawChart(Ts){
+    const canvas = document.getElementById('tChart'); const ctx = canvas.getContext('2d');
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    const labels = ['L','Hs','D','Hy','Pd','Pa','Pt','Se','Ma'];
+    const values = labels.map(l=>Ts[l]||50);
+    // axes
+    const pad = 60; const w = canvas.width - pad*2; const h = canvas.height - pad*2;
+    ctx.strokeStyle='#ccc'; ctx.lineWidth=1; ctx.beginPath(); ctx.rect(pad,pad,w,h); ctx.stroke();
+    // y grid
+    for(let t=30;t<=80;t+=10){ const y = pad + h - ( (t-30)/(80-30) * h ); ctx.fillStyle='#999'; ctx.fillText(t,10,y+3); ctx.beginPath(); ctx.moveTo(pad,y); ctx.lineTo(pad+w,y); ctx.strokeStyle='#eee'; ctx.stroke(); }
+    // x labels
+    const step = w/(labels.length-1);
+    ctx.strokeStyle='#0077cc'; ctx.fillStyle='#0077cc'; ctx.lineWidth=2; ctx.beginPath();
+    values.forEach((v,i)=>{ const x = pad + step*i; const y = pad + h - ( (v-30)/(80-30) * h ); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); ctx.fillRect(x-3,y-3,6,6); ctx.fillText(labels[i], x-10, pad+h+20); ctx.fillText(v, x-10, y-10); });
+    ctx.stroke();
+  }
+
+  document.getElementById('clear').addEventListener('click',()=>{for(let i=1;i<=71;i++){const y=document.getElementById(`q${i}_y`);const n=document.getElementById(`q${i}_n`); if(y) y.checked=false; if(n) n.checked=false;} document.getElementById('result').innerHTML=''; const c=document.getElementById('tChart').getContext('2d'); c.clearRect(0,0,800,320);});
+  document.getElementById('fillRandom').addEventListener('click',()=>{for(let i=1;i<=71;i++){if(Math.random()>0.5) document.getElementById(`q${i}_y`).checked=true; else document.getElementById(`q${i}_n`).checked=true}});
+  document.getElementById('print').addEventListener('click',()=>window.print());
+  </script>
+</body>
+</html>
